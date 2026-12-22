@@ -18,6 +18,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
+      - name: Check that outside actions are named by commit
+        run: |
+          if grep -rnE '^\s*(- )?uses:\s+\S+' .github | grep -vE 'uses:\s+\./' | grep -vE 'uses:\s+\S+@[0-9a-f]{40}(\s|$)'; then
+            echo "Name each action above by its 40 character commit id and keep the tag as a comment."
+            exit 1
+          fi
+
       - name: Setup pnpm
         uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
         with:
