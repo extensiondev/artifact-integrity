@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.2
+
+- A bearer token goes only to `https://registry.extension.land` or an HTTPS
+  localhost. To send it to another base URL for one run, pass
+  `--trust-base-url` (or `trustBaseUrl: true` in the API).
+- A request that carries a token no longer follows a redirect; the answer
+  names where the registry tried to send it.
+
 ## 0.6.1
 
 Maintenance release. No API change.
