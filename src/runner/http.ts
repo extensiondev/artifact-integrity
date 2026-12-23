@@ -9,23 +9,37 @@
 const DEFAULT_MAX_BYTES = 256 * 1024 * 1024;
 const JSON_MAX_BYTES = 16 * 1024 * 1024;
 
-function isHttps(url: string): boolean {
-  try {
-    return new URL(url).protocol === "https:";
-  } catch {
-    return false;
-  }
-}
+export const DEFAULT_ARTIFACTS_BASE_URL = "https://registry.extension.land";
+
+export type BearerAuth = { token?: string; trustBaseUrl?: boolean };
+
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 function authHeaders(
   url: string,
-  token: string | undefined,
+  auth: BearerAuth | undefined,
 ): Record<string, string> {
-  const trimmed = (token ?? "").trim();
+  const trimmed = (auth?.token ?? "").trim();
   if (!trimmed) return {};
 
-  if (!isHttps(url)) {
+  let target: URL;
+  try {
+    target = new URL(url);
+  } catch {
+    throw new Error("Refusing to send a bearer token to an invalid URL.");
+  }
+  if (target.protocol !== "https:") {
     throw new Error("Refusing to send a bearer token over a non-HTTPS URL.");
+  }
+  const home = new URL(DEFAULT_ARTIFACTS_BASE_URL);
+  if (
+    !auth?.trustBaseUrl &&
+    target.origin !== home.origin &&
+    !LOCAL_HOSTS.has(target.hostname)
+  ) {
+    throw new Error(
+      `Refusing to send the extension.dev token to ${target.host}: it goes only to ${home.host} or localhost. Pass --trust-base-url to send it to ${target.host} for this run.`,
+    );
   }
   return { Authorization: `Bearer ${trimmed}` };
 }
@@ -69,7 +83,7 @@ async function readCapped(res: Response, maxBytes: number): Promise<Buffer> {
 async function request<T>(
   url: string,
   timeoutMs: number,
-  token: string | undefined,
+  auth: BearerAuth | undefined,
   accept: string,
   read: (res: Response) => Promise<T>,
 ): Promise<T> {
@@ -79,11 +93,24 @@ async function request<T>(
     timeoutMs,
   );
 
+  const headers = authHeaders(url, auth);
+  const carriesToken = "Authorization" in headers;
   try {
     const res = await fetch(url, {
       signal: controller.signal,
-      headers: { Accept: accept, ...authHeaders(url, token) },
+      headers: { Accept: accept, ...headers },
+      ...(carriesToken ? { redirect: "manual" as const } : {}),
     });
+
+    if (
+      carriesToken &&
+      (res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400))
+    ) {
+      const to = res.headers.get("location") || "another address";
+      throw new Error(
+        `The registry answered a redirect to ${to}; the token is not sent there.`,
+      );
+    }
 
     if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
 
@@ -96,13 +123,13 @@ async function request<T>(
 export function fetchBytes(
   url: string,
   timeoutMs: number,
-  token?: string,
+  auth?: BearerAuth,
   maxBytes: number = DEFAULT_MAX_BYTES,
 ): Promise<Buffer> {
   return request(
     url,
     timeoutMs,
-    token,
+    auth,
     "application/zip, application/octet-stream",
     (res) => readCapped(res, maxBytes),
   );
@@ -111,9 +138,9 @@ export function fetchBytes(
 export function fetchJson(
   url: string,
   timeoutMs: number,
-  token?: string,
+  auth?: BearerAuth,
 ): Promise<unknown> {
-  return request(url, timeoutMs, token, "application/json", async (res) => {
+  return request(url, timeoutMs, auth, "application/json", async (res) => {
     const text = (await readCapped(res, JSON_MAX_BYTES)).toString("utf8");
     try {
       return JSON.parse(text);

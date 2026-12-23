@@ -59,7 +59,8 @@ const result = await runArtifacts({
   // instead of passing the integrity check informationally.
   requireDigest: true,
   // Optional bearer token for token-gated (private/unlisted) projects. Sent
-  // only over HTTPS; a non-HTTPS base URL with a token is refused.
+  // only over HTTPS, and only to registry.extension.land or localhost unless
+  // trustBaseUrl is true for this run.
   token: process.env.EXTENSION_DEV_TOKEN,
 });
 ```
@@ -79,7 +80,7 @@ extension-artifact-integrity \
   --out /abs/path/to/artifact-integrity.json
 ```
 
-`--expected-sha256`, `--require-digest`, `--token`, and `--timeout-ms` are optional. `--expected-sha256` and `--token` also read from the `EXTENSIONDEV_EXPECTED_SHA256` and `EXTENSION_DEV_TOKEN` environment variables, and `--require-digest` from `EXTENSIONDEV_REQUIRE_DIGEST=1`. `--timeout-ms` is the per-request budget in milliseconds and defaults to `15000`; it must be a positive number. `--base-url` is optional as well: it reads from the `EXTENSIONDEV_ARTIFACTS_BASE_URL` environment variable and defaults to `https://registry.extension.land`. A flag the CLI does not recognise is an error, so a misspelled `--require-digest` cannot silently weaken the gate.
+`--expected-sha256`, `--require-digest`, `--token`, and `--timeout-ms` are optional. `--expected-sha256` and `--token` also read from the `EXTENSIONDEV_EXPECTED_SHA256` and `EXTENSION_DEV_TOKEN` environment variables, and `--require-digest` from `EXTENSIONDEV_REQUIRE_DIGEST=1`. `--timeout-ms` is the per-request budget in milliseconds and defaults to `15000`; it must be a positive number. `--base-url` is optional as well: it reads from the `EXTENSIONDEV_ARTIFACTS_BASE_URL` environment variable and defaults to `https://registry.extension.land`. A token goes only to `https://registry.extension.land` or localhost; to send it to another base URL for one run, pass `--trust-base-url`. A redirect is never followed with the token. A flag the CLI does not recognise is an error, so a misspelled `--require-digest` cannot silently weaken the gate.
 
 ## Output
 

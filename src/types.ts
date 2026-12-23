@@ -20,6 +20,8 @@ export type RunArtifactsInput = {
 
   token?: string;
 
+  trustBaseUrl?: boolean;
+
   expectedSha256?: string;
 
   requireDigest?: boolean;

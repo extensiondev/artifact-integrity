@@ -118,7 +118,7 @@ describe("extension-artifact-integrity", () => {
     });
 
     await runArtifacts({
-      artifactsBaseUrl: "https://artifacts.extension.land",
+      artifactsBaseUrl: "https://registry.extension.land",
       owner: "o",
       repo: "r",
       sha: "s",
@@ -185,6 +185,64 @@ describe("extension-artifact-integrity", () => {
     expect(c?.detail).toMatch(/401/);
     expect(c?.remediation).toMatch(/declared public/i);
     expect(c?.remediation).toMatch(/reserves/i);
+  });
+
+  it("sends the token only to the registry or localhost unless the run trusts the base", async () => {
+    const zipBytes = sampleZip();
+    const calls: Array<{ url: string; auth?: string }> = [];
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      calls.push({
+        url: String(url),
+        auth: (init?.headers as Record<string, string>)?.Authorization,
+      });
+      return String(url).endsWith(".zip") ? bytesResponse(zipBytes) : jsonResponse({});
+    });
+    const run = (artifactsBaseUrl: string, trustBaseUrl?: boolean) =>
+      runArtifacts({
+        artifactsBaseUrl,
+        owner: "o",
+        repo: "r",
+        sha: "s",
+        browser: "chrome",
+        timeoutMs: 1000,
+        token: "tok_abc",
+        trustBaseUrl,
+      });
+
+    const refused = await run("https://evil.example");
+    expect(calls).toEqual([]);
+    expect(refused.checks.find((c) => c.id === "download-package")?.detail).toMatch(
+      /evil\.example.*--trust-base-url/,
+    );
+
+    await run("https://localhost:3100/api/local-registry");
+    await run("https://evil.example", true);
+    expect(calls.some((c) => c.url.startsWith("https://localhost:3100/") && c.auth)).toBe(true);
+    expect(calls.some((c) => c.url.startsWith("https://evil.example/") && c.auth)).toBe(true);
+  });
+
+  it("does not follow a redirect with the token", async () => {
+    const inits: RequestInit[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init?: RequestInit) => {
+      inits.push(init ?? {});
+      return new Response(null, {
+        status: 302,
+        headers: { location: "https://evil.example/collect" },
+      });
+    });
+    const out = await runArtifacts({
+      artifactsBaseUrl: "https://registry.extension.land",
+      owner: "o",
+      repo: "r",
+      sha: "s",
+      browser: "chrome",
+      timeoutMs: 1000,
+      token: "tok_abc",
+    });
+    expect(inits[0]?.redirect).toBe("manual");
+    expect(out.checks.find((c) => c.id === "download-package")?.detail).toMatch(
+      /redirect to https:\/\/evil\.example\/collect/,
+    );
   });
 
   it("refuses to send a bearer token over a non-HTTPS URL", async () => {

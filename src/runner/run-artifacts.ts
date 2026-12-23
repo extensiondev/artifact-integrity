@@ -114,11 +114,11 @@ export async function runArtifacts(
 
   const checks: RunArtifactsResult["checks"] = [];
 
-  const token = input.token;
+  const auth = { token: input.token, trustBaseUrl: input.trustBaseUrl };
 
   let zipBuf: Buffer | null = null;
   try {
-    zipBuf = await fetchBytes(packageUrl, timeoutMs, token, input.maxBytes);
+    zipBuf = await fetchBytes(packageUrl, timeoutMs, auth, input.maxBytes);
     checks.push(enrichCheck({ id: "download-package", ok: true }));
   } catch (e: unknown) {
     checks.push(
@@ -179,7 +179,7 @@ export async function runArtifacts(
 
   let metadataJson: unknown = null;
   try {
-    metadataJson = await fetchJson(metadataUrl, timeoutMs, token);
+    metadataJson = await fetchJson(metadataUrl, timeoutMs, auth);
     checks.push(enrichCheck({ id: "download-metadata", ok: true }));
   } catch (e: unknown) {
     checks.push(
@@ -193,7 +193,7 @@ export async function runArtifacts(
 
   let manifestJson: unknown = null;
   try {
-    manifestJson = await fetchJson(manifestUrl, timeoutMs, token);
+    manifestJson = await fetchJson(manifestUrl, timeoutMs, auth);
     checks.push(enrichCheck({ id: "download-manifest", ok: true }));
   } catch (e: unknown) {
     checks.push(

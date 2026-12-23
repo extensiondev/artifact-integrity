@@ -41,6 +41,7 @@ function parseArgs(argv) {
     } else if (a === "--token") out.token = argv[++i];
     else if (a === "--expected-sha256") out.expectedSha256 = argv[++i];
     else if (a === "--require-digest") out.requireDigest = true;
+    else if (a === "--trust-base-url") out.trustBaseUrl = true;
     else {
       throw new Error(
         `Unknown flag: ${a}\nNext step: check the spelling against the flags in the README; the gate refuses arguments it does not understand.`,
@@ -87,6 +88,7 @@ async function main() {
     browser: args.browser,
     timeoutMs: args.timeoutMs,
     token,
+    trustBaseUrl: Boolean(args.trustBaseUrl),
     expectedSha256,
     requireDigest,
   });
